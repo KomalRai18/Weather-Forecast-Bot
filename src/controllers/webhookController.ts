@@ -20,6 +20,11 @@ export const handleWebhook = async (req: Request, res: Response) => {
   const intentName = body.queryResult.intent.displayName || '';
   const parameters = body.queryResult.parameters || {};
   const userQuery = body.queryResult.queryText?.toLowerCase() || '';
+  
+  if(userQuery.includes('month') || userQuery.includes('year')) {
+     return res.json({
+        fulfillmentText: `I can provide weather forecasts for up to 7 days ahead. Would you like to know the forecast for the coming week instead.`})
+  }
   const contexts = body.queryResult.outputContexts || [];
 
   console.log('all contexts', JSON.stringify(contexts, null, 2));
@@ -33,6 +38,7 @@ export const handleWebhook = async (req: Request, res: Response) => {
   /**
    * Find context where forecast date/duration was saved
    */
+
   const weatherContext = contexts.find((ctx: any) =>
     ctx.name.toLowerCase().includes('awaiting_city_forecast')
   );
@@ -47,6 +53,7 @@ export const handleWebhook = async (req: Request, res: Response) => {
     weatherContext.parameters['date-time'] !== ''
   ) {
       const contextDateTime = weatherContext.parameters['date-time'];
+      console.log(`context date time ${JSON.stringify(contextDateTime)}`)
       if (typeof contextDateTime === 'string') {
       savedDate = contextDateTime;
       }
@@ -55,10 +62,10 @@ export const handleWebhook = async (req: Request, res: Response) => {
       contextDateTime !== null
     ) {
       savedDate =
+      contextDateTime.endDateTime ||
+      contextDateTime.endDate||
         contextDateTime.startDateTime ||
-        contextDateTime.endDateTime ||
-        contextDateTime.startDate ||
-        contextDateTime.endDate;
+        contextDateTime.startDate;
     }
   }
 
@@ -67,9 +74,7 @@ export const handleWebhook = async (req: Request, res: Response) => {
     weatherContext?.parameters?.['date-period'] &&
     typeof weatherContext.parameters['date-period'] === 'object'
   ) {
-    savedDate =
-      weatherContext.parameters['date-period']?.startDate ||
-      weatherContext.parameters['date-period']?.endDate;
+    savedDate = weatherContext.parameters['date-period']?.endDate || weatherContext.parameters['date-period']?.startDate;
   }
 
   // Handle duration like "2 days later"
@@ -84,7 +89,10 @@ export const handleWebhook = async (req: Request, res: Response) => {
 
     if(unit === 'wk') {
       amount = amount * 7
-      console.log(`amount of days ${amount}`)
+    } else if(unit === 'month' || unit === 'year'){
+        return res.json({
+        fulfillmentText: `I can provide weather forecasts for up to 7 days ahead. Would you like to know the forecast for the coming week instead.`,
+      });
     }
     futureDate.setDate(
       futureDate.getDate() + Number(amount)
@@ -117,10 +125,10 @@ export const handleWebhook = async (req: Request, res: Response) => {
    */
   else if (typeof dateTime === 'object' && dateTime !== null) {
     targetDate =
+    dateTime.endDate ||
       dateTime.startDate ||
-      dateTime.endDate ||
       dateTime.date_time ||
-      dateTime.date ||
+      dateTime.date || dateTime.endDateTime || dateTime.startDateTime
       undefined;
   }
 
